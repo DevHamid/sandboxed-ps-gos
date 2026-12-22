@@ -1,0 +1,13 @@
+# SandboxedPS (sandboxed-ps-gos) init service
+# Installs the staged Play packages as ordinary user apps once the system has
+# finished booting. One-shot, disabled by default; started by the update-binary
+# via ctl.restart, or manually: start sandboxed_ps_install
+service sandboxed_ps_install /system/bin/sh /data/local/tmp/sandboxed-ps/install.sh
+    class late_start
+    user root
+    group root system
+    oneshot
+    disabled
+
+on property:sys.boot_completed=1
+    start sandboxed_ps_install

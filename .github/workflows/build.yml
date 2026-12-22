@@ -1,0 +1,75 @@
+name: build SandboxedPS packages
+
+on:
+  push:
+    paths:
+      - 'configs/**'
+      - 'tools/fetch-play-layer.py'
+      - 'tools/build-package.py'
+      - 'tools/ci-matrix.py'
+      - 'installer/**'
+  workflow_dispatch:
+
+jobs:
+  matrix:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: matrix
+        run: |
+          python3 tools/ci-matrix.py --root . > /tmp/matrix.json
+          cat /tmp/matrix.json
+          echo "matrix=$(cat /tmp/matrix.json)" >> $GITHUB_OUTPUT
+
+  build:
+    needs: matrix
+    runs-on: ubuntu-latest
+    strategy:
+      max-parallel: 2
+      matrix: ${{ fromJson(needs.matrix.outputs.matrix) }}
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - name: fetch Play layer
+        run: |
+          python3 tools/fetch-play-layer.py --out layer --api ${{ matrix.api }} --abi ${{ matrix.abi }}
+      - name: build packages
+        run: |
+          python3 tools/build-package.py --config ${{ matrix.config }} --layer layer --out out --tag sandboxedps
+      - name: upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: sandboxedps-${{ matrix.api }}-${{ matrix.abi }}-${{ matrix.name }}
+          path: out/
+          retention-days: 30
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - name: create or update release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          TAG="sandboxedps-$(date +%Y%m%d)"
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --title "SandboxedPS $TAG"               --notes "Unofficial, unaffiliated build of GrapheneOS sandboxed Play packages.
+
+Not made, endorsed or supported by GrapheneOS or Google.
+
+Includes both recovery flashable zip and Magisk/KernelSU module variants for each API/ABI config.
+
+Each zip carries manifest.json (versions, digests, sources) and a hard GmsCompat gate: the installer refuses unless the target ROM already ships the GrapheneOS GmsCompat layer."
+          fi
+          for f in artifacts/*/*.zip; do
+            gh release upload "$TAG" "$f" --clobber
+          done

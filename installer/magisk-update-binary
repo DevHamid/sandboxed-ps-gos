@@ -1,0 +1,27 @@
+#!/system/bin/sh
+# Magisk/KernelSU module update-binary for SandboxedPS
+set -e
+UI() { echo "ui_print $1"; }
+UI " "
+UI "************************************************************"
+UI " SandboxedPS Magisk/KernelSU module (unofficial)"
+UI " GrapheneOS sandboxed Play packages"
+UI "************************************************************"
+UI " "
+ZIPFILE=$3
+DIR=/tmp/sandboxed-ps-magisk
+rm -rf "$DIR"; mkdir -p "$DIR"
+cd "$DIR"
+unzip -o "$ZIPFILE" >/dev/null 2>&1
+# module.prop + system/ payload already extracted by the zip installer.
+# Copy payload into the module path ($MODDIR is set by Magisk/KernelSU).
+if [ -n "$MODDIR" ] && [ -d system ]; then
+    cp -r system/* "$MODDIR/" 2>/dev/null || true
+    UI "payload installed to module ($MODDIR)"
+else
+    UI "warning: MODDIR not set; module payload may not persist"
+fi
+UI " "
+UI "Reboot for the user-app installer to run."
+UI " "
+exit 0

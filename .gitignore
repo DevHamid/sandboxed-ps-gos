@@ -1,0 +1,6 @@
+out/
+layer/
+work/
+__pycache__/
+*.pyc
+.DS_Store

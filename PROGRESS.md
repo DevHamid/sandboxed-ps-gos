@@ -1,0 +1,69 @@
+# PROGRESS.md — sandboxed-ps-gos (technical)
+
+## 2026-12-22 — repo scaffolded (run r1)
+
+- Created `DevHamid/sandboxed-ps-gos` (public, unofficial, unaffiliated with
+  GrapheneOS). Clone at /opt/data/sandboxed-ps-gos, origin/main.
+- tools/fetch-play-layer.py — digest-verified fetcher for the four publishable
+  Play packages from https://apps.grapheneos.org/metadata.1.0.sjson
+  (gms, vending, gsf, gmscompat-config). Verified against live metadata:
+  packages: 21; GmsCompat NOT in metadata; app.grapheneos.gmscompat.lib exists
+  but with empty variants (not downloadable).
+- tools/build-package.py — builds recovery.zip + Magisk/KernelSU module zip
+  from a layer + NikGapps-style config, with manifest.json recording versions,
+  digests, sources, and a hard GmsCompat gate entry.
+- tools/ci-matrix.py — emits the GitHub Actions build matrix from configs/*.
+- installer/update-binary — recovery shell installer; aborts unless
+  GmsCompat.apk found in /system or /product.
+- installer/install.sh — boot-time user-app installer (user-app placement).
+- installer/sandboxed-ps.rc — init service triggering install.sh.
+- installer/magisk-update-binary — module update-binary.
+- configs/33..37/arm64-v8a.config — API 33–37, arm64-v8a, user-app placement.
+- .github/workflows/build.yml — fetch → build → upload artifact → release
+  `sandboxedps-YYYYMMDD` with --clobber.
+- AGENTS.md, README.md, docs/FEASIBILITY.md written.
+
+Evidence: metadata scan printed above (GMS vc 244034029 arm64-v8a minSdk 31
+maxSdk 34, 14 files 179 MB; Play Store vc 84251530..85354840; gsf minSdk 32-34;
+gmscompat.config vc 179 minSdk 32).
+
+## 2026-12-22 — local dry-run verification (planned)
+
+- Run fetch-play-layer.py --dry-run for api 33 arm64-v8a.
+- Run build-package.py against a synthesized layer (offline verifier).
+- Verify zip contents: manifest.json, payload paths, update-binary,
+  install.sh, DISCLAIMER.txt.
+
+Blocked: none. Storage /opt/data at 76% (4.8 GB free) — below 95% threshold,
+no cleanup needed.
+
+
+## 2026-12-22 — local toolchain verified (run r2)
+
+- fetch-play-layer.py --api 33 --abi arm64-v8a: downloaded all 4 publishable
+  packages, digests verified against GrapheneOS's signed metadata:
+  - com.google.android.gms vc 244034029 (24.40.34), 14 files, 179.6 MB
+  - com.android.vending vc 85202230 (52.0.22-31), 80 files, 113.6 MB
+  - com.google.android.gsf vc 33 (13), 1 file, 7.3 MB
+  - app.grapheneos.gmscompat.config vc 179 (179), 1 file, 24.8 KB
+  Total ~300 MB, every SHA-256 matched metadata.
+- build-package.py --config configs/33/arm64-v8a.config --layer ... --out ...:
+  built both zips successfully (~300.6 MB each):
+  - SandboxedPS-33-arm64-v8a-sandboxed-ps-verify-recovery.zip
+    (update-binary + updater-script + payload under system/etc/sandboxed-ps/
+    + install.sh + sandboxed-ps.rc + manifest.json + config + DISCLAIMER.txt;
+    96 payload files)
+  - SandboxedPS-33-arm64-v8a-sandboxed-ps-verify-magisk.zip
+    (update-binary + module.prop + service.sh + same payload + manifest;
+    97 payload files)
+- manifest.json verified: name=sandboxed-ps, api=33, placement=user-app,
+  gate.requires=['GmsCompat.apk'], layer packages all 4 with version codes,
+  signatures, staticDeps and per-file digests.
+- Zip contents listed programmatically — both zips complete and consistent.
+
+Conclusion: the fetch → build → zip pipeline works end-to-end locally.
+GitHub Actions free runners can run it (no source build, only download + zip
+assembly; ~300 MB per API/ABI fits the ~90 GB runner disk).
+
+Next: push to origin/main, let CI build the matrix, then create a release
+from CI artifacts.
