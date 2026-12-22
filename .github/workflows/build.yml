@@ -11,24 +11,32 @@ on:
   workflow_dispatch:
 
 jobs:
-  matrix:
-    runs-on: ubuntu-latest
-    outputs:
-      matrix: ${{ steps.matrix.outputs.matrix }}
-    steps:
-      - uses: actions/checkout@v4
-      - id: matrix
-        run: |
-          python3 tools/ci-matrix.py --root . > /tmp/matrix.json
-          cat /tmp/matrix.json
-          echo "matrix=$(cat /tmp/matrix.json)" >> $GITHUB_OUTPUT
-
   build:
-    needs: matrix
     runs-on: ubuntu-latest
     strategy:
       max-parallel: 2
-      matrix: ${{ fromJson(needs.matrix.outputs.matrix) }}
+      matrix:
+        include:
+          - api: 33
+            abi: arm64-v8a
+            name: sandboxed-ps
+            config: configs/33/arm64-v8a.config
+          - api: 34
+            abi: arm64-v8a
+            name: sandboxed-ps
+            config: configs/34/arm64-v8a.config
+          - api: 35
+            abi: arm64-v8a
+            name: sandboxed-ps
+            config: configs/35/arm64-v8a.config
+          - api: 36
+            abi: arm64-v8a
+            name: sandboxed-ps
+            config: configs/36/arm64-v8a.config
+          - api: 37
+            abi: arm64-v8a
+            name: sandboxed-ps
+            config: configs/37/arm64-v8a.config
     timeout-minutes: 360
     steps:
       - uses: actions/checkout@v4
