@@ -3,6 +3,7 @@ name: build SandboxedPS packages
 on:
   push:
     paths:
+      - '.github/workflows/build.yml'
       - 'configs/**'
       - 'tools/fetch-play-layer.py'
       - 'tools/build-package.py'
@@ -17,27 +18,27 @@ jobs:
       max-parallel: 2
       matrix:
         include:
-          - api: 33
+          - api: "33"
             abi: arm64-v8a
             name: sandboxed-ps
             config: configs/33/arm64-v8a.config
-          - api: 34
+          - api: "34"
             abi: arm64-v8a
             name: sandboxed-ps
             config: configs/34/arm64-v8a.config
-          - api: 35
+          - api: "35"
             abi: arm64-v8a
             name: sandboxed-ps
             config: configs/35/arm64-v8a.config
-          - api: 36
+          - api: "36"
             abi: arm64-v8a
             name: sandboxed-ps
             config: configs/36/arm64-v8a.config
-          - api: 37
+          - api: "37"
             abi: arm64-v8a
             name: sandboxed-ps
             config: configs/37/arm64-v8a.config
-    timeout-minutes: 360
+    timeout-minutes: 300
     steps:
       - uses: actions/checkout@v4
       - name: fetch Play layer
