@@ -1,0 +1,30 @@
+name: build6
+on:
+  push:
+    paths:
+      - '.github/workflows/build6.yml'
+      - 'configs/**'
+      - 'tools/fetch-play-layer.py'
+      - 'tools/build-package.py'
+      - 'tools/ci-matrix.py'
+      - 'installer/**'
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      max-parallel: 2
+      matrix:
+        include:
+          - api: "33"
+            abi: arm64-v8a
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - run: echo "api=${{ matrix.api }}"
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    steps:
+      - run: echo "release"
