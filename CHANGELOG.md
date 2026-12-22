@@ -46,3 +46,21 @@ release.
 
 Still to do: run the same build on GitHub Actions for every API level (13–17)
 and publish the zips as a release.
+
+
+## 22 December 2026 — first release published
+
+The SandboxedPS packages are now built automatically on GitHub Actions and
+available as a release. Ten files in total:
+
+- API 13 (33), 14 (34), 15 (35), 16 (36), 17 (37), all for 64-bit ARM
+- Each API level comes in two forms: a flashable recovery zip and a
+  Magisk/KernelSU module zip
+
+Download them from the GitHub releases page. Remember: this package only
+works on a custom ROM that already has GrapheneOS's GmsCompat compatibility
+layer built in. The installer checks for it and refuses to install
+otherwise.
+
+This is an unofficial project — not made, endorsed or supported by
+GrapheneOS or Google.

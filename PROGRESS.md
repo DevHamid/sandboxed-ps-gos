@@ -67,3 +67,27 @@ assembly; ~300 MB per API/ABI fits the ~90 GB runner disk).
 
 Next: push to origin/main, let CI build the matrix, then create a release
 from CI artifacts.
+
+
+## 2026-12-22 — CI fully green, first release published (run r3)
+
+- GitHub Actions CI: all 5 build jobs (API 33/34/35/36/37, arm64-v8a) completed
+  success. Run 51175293890.
+- Release job: fixed two issues — (1) added workflow-level
+  `permissions: contents: write` so GITHUB_TOKEN can create releases (was
+  HTTP 403), (2) replaced `artifacts/*/*.zip` glob with
+  `find artifacts -name '*.zip' -type f -print0` because merge-multiple
+  extracts all zips into artifacts/ at one level.
+- Release `sandboxedps-20261222` published at
+  https://github.com/DevHamid/sandboxed-ps-gos/releases/tag/sandboxedps-20261222
+  with 10 assets:
+  SandboxedPS-33..37-arm64-v8a-sandboxed-ps-{recovery,magisk}.zip
+- Local verification done earlier (run r2): fetch-play-layer.py downloaded
+  all 4 publishable Play packages with digest verification (~300 MB);
+  build-package.py built both zip formats successfully.
+
+Storage /opt/data: 76% (4.8 GB free) — below 95% threshold, no cleanup needed.
+Temp artifacts from local test build removed (/tmp/test-layer, /tmp/test-out).
+
+Next: the release-announce-cheip-os cron (e39a4fd1bd85) should pick up the
+new release on its next 5-min tick. Verify delivery in the next run.
