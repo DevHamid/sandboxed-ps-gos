@@ -78,6 +78,6 @@ jobs:
           if ! gh release view "$TAG" >/dev/null 2>&1; then
             gh release create "$TAG" --title "SandboxedPS $TAG" --notes-file /tmp/notes.txt
           fi
-          for f in artifacts/*/*.zip; do
+          find artifacts -name '*.zip' -type f -print0 | while IFS= read -r -d '' f; do
             gh release upload "$TAG" "$f" --clobber
           done
