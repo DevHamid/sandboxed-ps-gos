@@ -70,14 +70,15 @@ jobs:
         run: |
           set -e
           TAG="sandboxedps-$(date +%Y%m%d)"
-          if ! gh release view "$TAG" >/dev/null 2>&1; then
-            gh release create "$TAG" --title "SandboxedPS $TAG"               --notes "Unofficial, unaffiliated build of GrapheneOS sandboxed Play packages.
+          NOTES="Unofficial, unaffiliated build of GrapheneOS sandboxed Play packages.
 
 Not made, endorsed or supported by GrapheneOS or Google.
 
 Includes both recovery flashable zip and Magisk/KernelSU module variants for each API/ABI config.
 
 Each zip carries manifest.json (versions, digests, sources) and a hard GmsCompat gate: the installer refuses unless the target ROM already ships the GrapheneOS GmsCompat layer."
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --title "SandboxedPS $TAG" --notes "$NOTES"
           fi
           for f in artifacts/*/*.zip; do
             gh release upload "$TAG" "$f" --clobber
