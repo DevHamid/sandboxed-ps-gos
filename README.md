@@ -80,6 +80,21 @@ New releases are announced by the Hermes cron `release-announce-sandboxed-ps`
 (`f79ddc08a2a4`) every 5 min, deduped by release id; CI-only lanes
 (ci-logs, shell-dev) are ignored.
 
+## Does my ROM already have the layer?
+
+```sh
+./tools/scan-image.sh path/to/system.img.xz   # GSI / ROM image, streamed
+./tools/scan-image.sh --adb                   # or the connected device
+```
+
+Exit code 0 means the layer is present and this package will work; 1 means it is
+absent. The decisive marker is `com/android/internal/gmscompat/IGmsCompatLib` in
+the framework, which is what GMS imports from the boot classpath.
+
+Verified carriers as of 2026-12-23: **BestGSI 17QPR0** (arm64-ab, ships without
+Play) and **RestlessOS 17.0.0-202611021750**. Infinity-X GSI vanilla does not
+carry it.
+
 ## Verification
 
 `python3 tools/selftest.py` runs offline, with no device and no network: it

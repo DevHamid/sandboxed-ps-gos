@@ -93,6 +93,16 @@ def test_gate(tmp, stage, test_src):
     check('gate stages nothing without GmsCompat',
           not os.path.isdir(os.path.join(root, 'data/local/tmp/sandboxed-ps')))
 
+    # layer present only as the framework interface, app placed outside the
+    # usual paths: the secondary check must still accept the ROM
+    root = fake_root(tmp, 'layer_framework_only')
+    fw = os.path.join(root, 'system/framework/framework.jar')
+    os.makedirs(os.path.dirname(fw), exist_ok=True)
+    open(fw, 'wb').write(b'PK\x03\x04 com/android/internal/gmscompat/IGmsCompatLib')
+    r = sh(ub, {'FAKE': root, 'STAGE': stage}, ['3', '2', 'x.zip'])
+    check('gate accepts framework marker without a known apk path',
+          r.returncode == 0 and 'framework marker' in r.stdout, r.stdout[-200:])
+
     for case, layer in [
         ('layer_system_app', 'system/app/GmsCompat/GmsCompat.apk'),
         ('layer_priv_app', 'system/priv-app/GmsCompat/GmsCompat.apk'),

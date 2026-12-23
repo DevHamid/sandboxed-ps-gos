@@ -41,6 +41,20 @@ do
     fi
 done
 
+# Secondary proof: the interface itself lives in the ROM's framework. This
+# catches ROMs that ship the layer but put the app outside the usual paths.
+if [ "$GATE_OK" = "0" ]; then
+    for fw in /system/framework/framework.jar /system/framework/boot-framework.jar \
+              /system/framework/boot-framework-graphics.jar /system_ext/framework/framework.jar; do
+        [ -f "$fw" ] || continue
+        if grep -a -m1 -q gmscompat "$fw" 2>/dev/null; then
+            UI "gate: framework marker found in $fw"
+            GATE_OK=1
+            break
+        fi
+    done
+fi
+
 if [ "$GATE_OK" = "0" ]; then
     UI " "
     UI "ABORT: this ROM does not ship the GrapheneOS GmsCompat layer."

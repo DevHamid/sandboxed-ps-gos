@@ -104,3 +104,23 @@ the core of the system, are signed with a key that only that ROM's builder has,
 and moving them across would simply stop the phone from booting. But you do not
 need to move anything - use one of the two images above, then install our
 package on top, and Play runs sandboxed.
+
+
+## 23 December 2026 — a one-command answer to "does my ROM have it?"
+
+You no longer have to guess whether a system image can run our package. Point a
+single command at the image and it tells you yes or no, without unpacking
+anything:
+
+```
+./tools/scan-image.sh your-image.img.xz
+```
+
+It looks for the deepest, most reliable sign of the layer - the piece that lives
+inside the core of the system - and gives a plain verdict. If it says absent, the
+package would install but Play would not work, so it saves you a pointless
+flash.
+
+The installer also got smarter about recognising the layer: if a ROM keeps the
+compatibility app in an unusual place, it now checks the system core itself
+before giving up.

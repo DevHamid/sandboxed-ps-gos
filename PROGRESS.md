@@ -148,3 +148,22 @@ supplies the Play packages on top. Installer gate failure text now names the
 two verified carriers instead of only linking to the GrapheneOS page.
 
 Repo: `DevHamid/sandboxed-ps-gos`.
+
+
+## 2026-12-23 (2) — carrier scanner shipped; gate gains a framework check
+
+- **`tools/scan-image.sh`** — answers "does this image carry the layer?" by
+  streaming the image through `grep -a` (nothing extracted, so a 4 GB system
+  image needs no disk). Handles `.img`, `.img.xz`, `.img.gz`, and `--adb` for a
+  running device. Reports marker counts and exits 0 (present) / 1 (absent) / 2
+  (unreadable). Tested both ways on synthetic images: a carrier image with the
+  four markers returns PRESENT and rc=0, an image without them returns ABSENT
+  and rc=1.
+- **Gate hardened** — `update-binary` now falls back to grepping
+  `/system/framework/framework.jar` (and the boot-framework jars) for
+  `gmscompat` when no `GmsCompat.apk` is found at a known path. That catches
+  ROMs that ship the layer but place the app outside `/system{,ext}/app` and
+  `/product/{app,priv-app}`. Covered by a new self-test case
+  (`layer_framework_only`); suite is now 30 checks, all passing.
+- The ad-hoc scans that produced this are reproducible by anyone now, instead
+  of living in a session log.
