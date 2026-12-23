@@ -91,3 +91,35 @@ Temp artifacts from local test build removed (/tmp/test-layer, /tmp/test-out).
 
 Next: the release-announce-cheip-os cron (e39a4fd1bd85) should pick up the
 new release on its next 5-min tick. Verify delivery in the next run.
+
+
+## 2026-12-23 — offline verification found four installer defects; fixed, gated in CI
+
+First real end-to-end check of the published artifacts (`sandboxedps-20261222`) instead of trusting a green build. Downloaded
+`SandboxedPS-33-arm64-v8a-sandboxed-ps-sandboxedps-{recovery,magisk}.zip` and inspected them.
+
+**Verified good:** 96/96 payload APKs match their manifest SHA-256 and size byte for byte (300.6 MB), manifest carries
+`unofficial`, `affiliation`, gate and layer metadata, recovery zip ships `META-INF/com/google/android/{update-binary,updater-script}`,
+`system/etc/init/sandboxed-ps.rc`, `install.sh`, `sandboxed-ps.config`, `DISCLAIMER.txt`; Magisk zip ships `module.prop` + `service.sh`.
+
+**Defects found and fixed:**
+
+1. `install.sh` installed only `base.apk` per package (`pm install -r "$dir/base.apk"`). GMS ships 14 files and Play Store 80, so
+   every install was incomplete. Now uses a `pm install-create` / `install-write` / `install-commit` session per package, so all
+   splits land atomically.
+2. `install.sh` hardcoded `D=/data/local/tmp/sandboxed-ps` and ignored the `SPS_PAYLOAD_DIR` / `SPS_LOG` variables that the
+   Magisk module's `service.sh` sets, so the module lane would read a directory that does not exist and install nothing.
+3. The recovery `update-binary` staged `system/etc/sandboxed-ps/*` but never copied `system/etc/init/sandboxed-ps.rc` into
+   `/system/etc/init/`, so init never saw the service and the boot-time installer never ran. It now copies the `.rc` (with a
+   remount attempt) and, if `/system` is read-only, tells the user to use the module zip or run `install.sh` once manually.
+4. The trigger was `setprop ctl.restart sandboxed-ps-install`, but the service is `sandboxed_ps_install`; it never matched.
+   Now `setprop ctl.start sandboxed_ps_install`.
+
+Also added: version-aware skipping (reads `packages.tsv`, compares against `dumpsys package` versionCode, skips packages already
+at or above the packaged build), install order `gsf -> gms -> vending -> gmscompat.config`, `/system_ext` gate paths, and
+`SPS_NO_WAIT=1` so a recovery with `pm` can install immediately without waiting for `sys.boot_completed`.
+
+**New `tools/selftest.py`** — 29 offline checks, no device and no network: gate aborts with no layer and passes on four
+different layer locations (staging payload + init rc), installer opens exactly one session per package with the right split
+counts in the right order and skips a newer installed GMS, and builder output carries a manifest whose digests match the payload.
+The workflow now runs it as a `selftest` job that `build` depends on, so a broken installer cannot publish again.

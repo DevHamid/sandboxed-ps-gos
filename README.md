@@ -49,9 +49,11 @@ larger and untested here.
 ## How the install works
 
 - recovery zip: hard gate → payload to `/system/etc/sandboxed-ps/` (system-app)
-  or staged to `/data/local/tmp/sandboxed-ps/` (user-app), then `pm install`
-  per package; user-app placement also registers an init service that installs
-  at first boot.
+  or staged to `/data/local/tmp/sandboxed-ps/` (user-app), then installed at
+  first boot by an init service. Each package goes in through one
+  `pm install-create`/`install-write`/`install-commit` session so split APKs
+  (Play Store ships 80 files, GMS 14) land atomically; packages already at or
+  above the packaged versionCode are skipped.
 - Magisk module: same payload under the module path; `service.sh` runs
   `install.sh` at boot.
 
@@ -74,6 +76,14 @@ larger and untested here.
 
 ## Release announcements
 
-New releases are announced by the Hermes cron `release-announce-cheip-os`
-(e39a4fd1bd85) every 5 min, deduped by release id; CI-only lanes
+New releases are announced by the Hermes cron `release-announce-sandboxed-ps`
+(`f79ddc08a2a4`) every 5 min, deduped by release id; CI-only lanes
 (ci-logs, shell-dev) are ignored.
+
+## Verification
+
+`python3 tools/selftest.py` runs offline, with no device and no network: it
+drives `update-binary` against simulated ROM trees (with and without the
+GmsCompat layer), drives `install.sh` against a simulated `pm`, and rebuilds a
+package to confirm every manifest digest matches the payload. CI runs it as a
+`selftest` job that `build` depends on.

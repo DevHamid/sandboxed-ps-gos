@@ -167,6 +167,25 @@ def add_layer_files(zf, layer_dir, layer, pkgs, placement, manifest):
                 manifest['renamed'].append({'from': f['name'], 'to': name})
 
 
+INSTALL_ORDER = ['com.google.android.gsf', 'com.google.android.gms',
+                 'com.android.vending', 'app.grapheneos.gmscompat.config']
+
+
+def packages_tsv(layer, pkgs):
+    """pkg<TAB>versionCode lines, in install order.
+
+    The on-device installer is a plain shell script: it cannot parse
+    manifest.json, so the version codes it needs are written as TSV.
+    """
+    ordered = sorted(pkgs, key=lambda p: INSTALL_ORDER.index(p)
+                     if p in INSTALL_ORDER else 99)
+    out = ['# package\tversionCode']
+    for p in ordered:
+        vc = layer['packages'][p].get('versionCode') or 0
+        out.append('%s\t%s' % (p, vc))
+    return '\n'.join(out) + '\n'
+
+
 def installer_text(name):
     with open(os.path.join(INSTALLER, name), 'rb') as f:
         return f.read()
@@ -223,6 +242,8 @@ def build_recovery_zip(out_path, cfg_path, cfg, layer_dir, layer, pkgs, placemen
                      installer_text('install.sh'), mode=0o755)
             add_file(zf, 'system/etc/init/sandboxed-ps.rc',
                      installer_text('sandboxed-ps.rc'), mode=0o644)
+            add_file(zf, 'system/etc/sandboxed-ps/packages.tsv',
+                     packages_tsv(layer, pkgs))
         add_file(zf, 'manifest.json', json.dumps(manifest, indent=1, sort_keys=True) + '\n')
         add_file(zf, 'sandboxed-ps.config', open(cfg_path, 'rb').read())
         add_file(zf, 'DISCLAIMER.txt', DISCLAIMER)
@@ -261,6 +282,8 @@ def build_magisk_zip(out_path, cfg_path, cfg, layer_dir, layer, pkgs, placement,
             add_file(zf, 'system/etc/sandboxed-ps/install.sh',
                      installer_text('install.sh'), mode=0o755)
             add_file(zf, 'service.sh', service, mode=0o755)
+            add_file(zf, 'system/etc/sandboxed-ps/packages.tsv',
+                     packages_tsv(layer, pkgs))
         add_file(zf, 'manifest.json', json.dumps(manifest, indent=1, sort_keys=True) + '\n')
         add_file(zf, 'sandboxed-ps.config', open(cfg_path, 'rb').read())
         add_file(zf, 'DISCLAIMER.txt', DISCLAIMER)

@@ -6,6 +6,7 @@
 set -e
 
 UI() { echo "ui_print $1"; }
+
 UI " "
 UI "************************************************************"
 UI " SandboxedPS (sandboxed-ps-gos) - unofficial GrapheneOS"
@@ -21,14 +22,25 @@ rm -rf "$DIR"; mkdir -p "$DIR"
 cd "$DIR"
 unzip -o "$ZIPFILE" >/dev/null 2>&1
 
-# --- hard gate: GmsCompat layer must already exist on this ROM -------------
+# --- hard gate: the GmsCompat layer must already exist on this ROM ---------
 GATE_OK=0
-for loc in /system/app/GmsCompat/GmsCompat.apk            /system/priv-app/GmsCompat/GmsCompat.apk            /system/app/GmsCompat.apk            /system/priv-app/GmsCompat.apk            /product/app/GmsCompat/GmsCompat.apk            /product/priv-app/GmsCompat/GmsCompat.apk; do
+for loc in \
+    /system/app/GmsCompat/GmsCompat.apk \
+    /system/priv-app/GmsCompat/GmsCompat.apk \
+    /system/app/GmsCompat.apk \
+    /system/priv-app/GmsCompat.apk \
+    /product/app/GmsCompat/GmsCompat.apk \
+    /product/priv-app/GmsCompat/GmsCompat.apk \
+    /system_ext/app/GmsCompat/GmsCompat.apk \
+    /system_ext/priv-app/GmsCompat/GmsCompat.apk
+do
     if [ -f "$loc" ]; then
         UI "gate: found GmsCompat layer at $loc"
-        GATE_OK=1; break
+        GATE_OK=1
+        break
     fi
 done
+
 if [ "$GATE_OK" = "0" ]; then
     UI " "
     UI "ABORT: this ROM does not ship the GrapheneOS GmsCompat layer."
@@ -40,53 +52,67 @@ if [ "$GATE_OK" = "0" ]; then
 fi
 
 # --- payload ---------------------------------------------------------------
-LAY=/system/etc/sandboxed-ps
 MAN=manifest.json
 if [ ! -f "$MAN" ]; then
-    UI "ABORT: manifest.json missing from package"; exit 1
+    UI "ABORT: manifest.json missing from package"
+    exit 1
 fi
 
-# figure placement from config
 PLACEMENT=user-app
 if [ -f sandboxed-ps.config ]; then
     PLACEMENT=$(grep '^Placement=' sandboxed-ps.config | cut -d= -f2 | tr -d ' ')
     [ -z "$PLACEMENT" ] && PLACEMENT=user-app
 fi
-
 UI "placement: $PLACEMENT"
 
 if [ "$PLACEMENT" = "system-app" ]; then
-    # needs a writable /system; attempt remount
     mount -o rw,remount /system 2>/dev/null || true
     [ -d /system/app ] || mkdir -p /system/app
-    cp -r system/* /system/ 2>/dev/null || true
-    UI "payload copied to /system (system-app placement)"
+    if cp -r system/* /system/ 2>/dev/null; then
+        UI "payload copied to /system (system-app placement)"
+    else
+        UI "ABORT: /system is not writable in this recovery."
+        UI "Use the Magisk/KernelSU module zip instead."
+        exit 1
+    fi
 else
-    # user-app: stage under /data so a first-boot service can install as user apps
+    # user-app: stage under /data; a first-boot init service installs them.
     mkdir -p /data/local/tmp/sandboxed-ps
-    cp -r system/etc/sandboxed-ps/* /data/local/tmp/sandboxed-ps/ 2>/dev/null || true
-    cp system/etc/sandboxed-ps/install.sh /data/local/tmp/sandboxed-ps/install.sh 2>/dev/null || true
+    cp -r system/etc/sandboxed-ps/. /data/local/tmp/sandboxed-ps/ 2>/dev/null || true
     chmod 755 /data/local/tmp/sandboxed-ps/install.sh 2>/dev/null || true
-    # ask init to run the installer at boot (trigger property)
-    setprop ctl.restart sandboxed-ps-install 2>/dev/null || true
     UI "payload staged to /data/local/tmp/sandboxed-ps (user-app placement)"
+
+    # init only reads service definitions from /system/etc/init.
+    RC_OK=0
+    if [ -f system/etc/init/sandboxed-ps.rc ]; then
+        mount -o rw,remount /system 2>/dev/null || true
+        if cp system/etc/init/sandboxed-ps.rc /system/etc/init/sandboxed-ps.rc 2>/dev/null; then
+            chmod 644 /system/etc/init/sandboxed-ps.rc 2>/dev/null || true
+            RC_OK=1
+            UI "init service installed: /system/etc/init/sandboxed-ps.rc"
+        fi
+    fi
+
+    if [ "$RC_OK" = "0" ]; then
+        UI " "
+        UI "note: /system is read-only here, so the boot-time init service could"
+        UI "      not be installed. Either flash the Magisk/KernelSU module zip,"
+        UI "      or run the installer once after booting:"
+        UI "        su -c 'sh /data/local/tmp/sandboxed-ps/install.sh'"
+        UI " "
+    else
+        setprop ctl.start sandboxed_ps_install 2>/dev/null || true
+    fi
 fi
 
-# try direct install now if pm is available (some recoveries have it)
-if command -v pm >/dev/null 2>&1; then
-    for d in $(ls -d /data/local/tmp/sandboxed-ps/* 2>/dev/null); do
-        [ -d "$d" ] || continue
-        pkg=$(basename "$d")
-        if [ -f "$d/base.apk" ]; then
-            UI "installing $pkg ..."
-            pm install -r "$d/base.apk" >/dev/null 2>&1 && UI "  $pkg: ok" || UI "  $pkg: install deferred to first boot"
-        fi
-    done
+# Some recoveries expose pm; then install right away instead of at boot.
+if command -v pm >/dev/null 2>&1 && [ "$PLACEMENT" = "user-app" ]; then
+    UI "pm found in this recovery - installing now"
+    SPS_NO_WAIT=1 sh /data/local/tmp/sandboxed-ps/install.sh || true
 fi
 
 UI " "
 UI "SandboxedPS package applied. Play packages install as ordinary user apps."
 UI "They will not work until the ROM's GmsCompat layer is active."
 UI " "
-
 exit 0

@@ -64,3 +64,22 @@ otherwise.
 
 This is an unofficial project — not made, endorsed or supported by
 GrapheneOS or Google.
+
+
+## 23 December 2026 — the installers were broken, and now they are tested
+
+We downloaded our own released zips and checked them properly instead of trusting a green build. The packages themselves were
+perfect: all 96 Google files matched their fingerprints exactly. But the small scripts that install them had real bugs, and
+they would have bitten you on a real phone:
+
+- **Play Store and Play Services were installed incomplete.** Those two are not single files - Google splits them into 80 and
+  14 pieces. Our installer only put the first piece in place, which is why Play could never finish starting even on a ROM with
+  the compatibility layer. It now installs every piece in one transaction, the way Android expects.
+- **The Magisk/KernelSU module would have installed nothing at all**, because the boot script looked in one folder while the
+  installer read a different one.
+- **The automatic first-boot install never ran** after a recovery flash, because a startup file was never copied where Android
+  looks for it, and the command that starts the job had the wrong name.
+- **No more pointless reinstalls:** if your phone already has the same or a newer Play version, it is left alone.
+
+And to make sure this cannot silently happen again, the build now runs 29 automatic checks before it is allowed to publish a
+release. If any of them fails, no release goes out.

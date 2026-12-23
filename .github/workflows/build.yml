@@ -8,6 +8,7 @@ on:
       - 'tools/fetch-play-layer.py'
       - 'tools/build-package.py'
       - 'tools/ci-matrix.py'
+      - 'tools/selftest.py'
       - 'installer/**'
   workflow_dispatch:
 
@@ -16,7 +17,16 @@ permissions:
   id-token: write
 
 jobs:
+  selftest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: offline installer and package checks
+        run: python3 tools/selftest.py
+
   build:
+    needs: selftest
     runs-on: ubuntu-latest
     strategy:
       max-parallel: 2
