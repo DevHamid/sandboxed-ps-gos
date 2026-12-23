@@ -47,6 +47,10 @@ if [ "$GATE_OK" = "0" ]; then
     UI "SandboxedPS delivers only the Google-signed Play packages + gmscompat"
     UI "config; the compatibility layer itself is framework code that must be"
     UI "built into the ROM. Install it first (or use a ROM that already has it)."
+    UI " "
+    UI "GSIs verified to carry the layer (scanned 2026-12-23):"
+    UI "  BestGSI 17QPR0        (zero-bloat, no Play preinstalled)"
+    UI "  RestlessOS 17.0.0     (GmsCompat + GmsCompatLib in the image)"
     UI "See: https://grapheneos.org/usage#sandboxed-google-play"
     exit 1
 fi

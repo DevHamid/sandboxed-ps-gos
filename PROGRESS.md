@@ -123,3 +123,28 @@ at or above the packaged build), install order `gsf -> gms -> vending -> gmscomp
 different layer locations (staging payload + init rc), installer opens exactly one session per package with the right split
 counts in the right order and skips a newer installed GMS, and builder output carries a manifest whose digests match the payload.
 The workflow now runs it as a `selftest` job that `build` depends on, so a broken installer cannot publish again.
+
+
+## 2026-12-23 — layer carriers identified by direct image scan; extraction ruled out
+
+Streamed three GSIs through `xz -dc | strings` (nothing kept on disk):
+
+| image | result |
+|---|---|
+| BestGSI 17QPR0 `Arm64_AB` (729 MB) | **carries the layer** - `IGmsCompatLib`, `GmsCompatLibImpl`, `/gmscompat_fd_` |
+| RestlessOS 17.0.0-202611021750 erofs (1.1 GB) | **carries the layer** - `GmsCompat.apkoat`, `GmsCompatLib.apkoat`, gmscompat sysconfig allowlist |
+| Infinity-X GSI vanilla 2026-12-05 | 0 occurrences - not a carrier |
+
+`com.android.internal.gmscompat.IGmsCompatLib` in the BestGSI image is the
+decisive marker: it is the interface GMS imports from the boot classpath, so the
+framework-side hooks are compiled in. `docs/FEASIBILITY.md` records the exact
+grep output.
+
+Conclusion recorded there: the layer cannot be extracted into a foreign ROM
+(interface lives in `framework.jar`, `GmsCompat.apk` needs the per-ROM platform
+key, a transplanted `framework.jar` bootloops), but it does not have to be
+built - flashing a carrier GSI gives the layer, and the SandboxedPS zip then
+supplies the Play packages on top. Installer gate failure text now names the
+two verified carriers instead of only linking to the GrapheneOS page.
+
+Repo: `DevHamid/sandboxed-ps-gos`.

@@ -90,3 +90,58 @@ constraint. It is a reference, not a dependency.
       install as user apps).
 - [ ] API 35+ variant size/fit check (367+ MB GMS 26.x vs free-runner disk).
 - [ ] Document the exact GmsCompat detection paths per ROM variant.
+
+
+## Verified: which images actually carry the layer (2026-12-23)
+
+Scanned by streaming each image through `xz -dc | strings -n 10 | grep` (no
+1 GB download kept on disk). This settles the earlier "lead only" entries.
+
+**BestGSI 17QPR0** — `BestGSI_Arm64_AB.img.xz` (729 MB): **carries the layer.**
+
+```
+app.grapheneos.gmscompat.lib.GmsCompatLibImpl
+Lcom/android/internal/gmscompat/IGmsCompatLib;
+/gmscompat_fd_
+<allow-in-power-save package="app.grapheneos.gmscompat" />
+app.grapheneos.gmscompat.permission.CLIENT
+```
+
+`IGmsCompatLib` is the interface GMS imports from the boot classpath, so its
+presence means the framework-side hooks are compiled in, not just the APKs.
+
+**RestlessOS 17.0.0-202611021750** — `-erofs.img.xz` (1.1 GB): **carries the
+layer.**
+
+```
+GmsCompat.apkoat          GmsCompatLib.apkoat
+/gmscompat_fd_            /gmscompat_fd_%d
+app.grapheneos.gmscompat.xml          (sysconfig allowlist)
+<allow-in-power-save package="app.grapheneos.gmscompat" />
+```
+
+Earlier Infinity-X GSI vanilla (2026-12-05) scanned **0** occurrences: not a
+carrier. So "any GSI has it" is false and "no GSI has it" is false - it is a
+per-image property that must be scanned, and two of the three tested have it.
+
+## Why you cannot extract the layer into another ROM
+
+The APK parts are extractable (`/system/app/GmsCompat`, `GmsCompatLib`), and
+with a privapp-permissions whitelist plus `sepolicy.rule` in a Magisk module
+they can even satisfy `staticDeps: app.grapheneos.gmscompat >= 1000`, so the
+Play packages will *install*. They still will not work, because:
+
+- `com.android.internal.gmscompat.IGmsCompatLib` lives in the ROM's
+  **framework** (boot classpath), not in any APK. Without it, GMS's
+  `staticDeps` are met but its calls into the compat interface fail.
+- `GmsCompat.apk` is `platform_apis: true` and `SHOW_UI` is
+  `signature|privileged`; it must be signed with the platform key, which is
+  unique per ROM and not obtainable.
+- Copying a foreign `framework.jar` over another ROM's is a bootloop: the
+  classpath is odex/vdex-compiled against that build and its checksums are
+  verified at boot.
+
+So the layer travels **with the image it was built into**, and only that way.
+That leaves two real routes: use a GSI that carries it (proven above), or build
+it into the ROM from GrapheneOS's patch set - which needs a full source tree
+(~300 GB, 5 h+), i.e. not a free GitHub runner.

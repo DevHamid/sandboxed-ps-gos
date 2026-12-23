@@ -83,3 +83,24 @@ they would have bitten you on a real phone:
 
 And to make sure this cannot silently happen again, the build now runs 29 automatic checks before it is allowed to publish a
 release. If any of them fails, no release goes out.
+
+
+## 23 December 2026 — found the systems that already have the hidden layer
+
+We checked three ready-made system images to see which ones actually contain
+GrapheneOS's compatibility layer, and two of them do:
+
+- **BestGSI 17QPR0** - contains both the layer and the piece that proves the
+  deep system integration is really compiled in. It ships without Google apps,
+  which is exactly what our package is for.
+- **RestlessOS 17.0.0** - contains the layer plus its helper library.
+
+Infinity-X does not have it, so this is not "all GSIs work" - it has to be
+checked one image at a time, and we now know which two to use.
+
+The other thing we settled: you cannot take the layer out of one of those
+images and drop it into a different ROM. The parts that make it work sit inside
+the core of the system, are signed with a key that only that ROM's builder has,
+and moving them across would simply stop the phone from booting. But you do not
+need to move anything - use one of the two images above, then install our
+package on top, and Play runs sandboxed.
