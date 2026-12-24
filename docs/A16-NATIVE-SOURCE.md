@@ -36,11 +36,16 @@ Raw file fetches only - no Android tree, no clone, so it runs anywhere.
 
 ## Measured on the Waydroid A16 lane
 
-`frameworks/base`: 359 files -> 129 copied, 98 clean merges, 36 take-upstream,
-13 identical, 59 conflicts, 3 without an ancestor, 21 A17-only. That is 263 of
-359 resolved automatically. `bionic`: 5 clean merges, 5 take-upstream, 5
-conflicts, 2 copied. `art`/`libcore`: 19 files wait for an AOSP ancestor mirror
-(aosp-mirror has no Android 16 tag for those two repos).
+`frameworks/base`: 359 files -> 129 copied, 47 clean merges, 126 take-upstream,
+13 identical, 7 conflicts, 16 without an ancestor, 21 A17-only. That is 315 of
+359 resolved automatically. The ancestor matters: the A16 release was built on
+`android-16.0.0_r4` (named by `GrapheneOS/platform_manifest`), not r1 - with r1
+the same run had 62 conflicts. `aosp-mirror` lacks some repos/tags, so the tool
+falls back to `android.googlesource.com`; that cleared the 19 `art`/`libcore`
+files that had no ancestor (10 clean merges, 8 take-upstream, 1 conflict).
+`tools/resolve-conflicts.py` then applies stated rules to the remaining regions
+(one side unchanged vs ancestor -> take the other; one-sided layer token ->
+take that side) and leaves genuinely ambiguous ones marked for review.
 
 The Waydroid-specific inventory and CI live in the cheip-os repo under
 `ci/waydroid-gmscompat/`.

@@ -1,10 +1,6 @@
 #!/usr/bin/env python3
 """Derive the sandboxed-Play layer from GrapheneOS's own A16 source.
 
-Shared with cheip-os (ci/waydroid-gmscompat/extract-a16-layer.py); the Waydroid
-patch inventory (series.yaml) lives in that repo. Here it works for any tree:
-pass --series and --base for the ROM you are adapting to.
-
 The reference A17 port tells us *which files* the layer touches (series.yaml).
 GrapheneOS kept its A16 history as release tags (last A16 tag: 2026061600),
 so for every touched file we can ask:
@@ -55,6 +51,29 @@ def fetch(owner, repo, ref, path, timeout=30):
     return 0, b""
 
 
+def fetch_aosp(repo, path, ref, timeout=30):
+    """AOSP file at a tag: GitHub mirror first, android.googlesource.com after.
+
+    The mirror carries only some repos/tags (no android-16.0.0_r1 for
+    art/libcore), while googlesource has them all - but serves base64.
+    """
+    st, b = fetch("aosp-mirror", "platform_" + repo.replace("/", "_"), ref, path, timeout)
+    if st == 200:
+        return st, b
+    import base64
+    url = "https://android.googlesource.com/platform/%s/+/%s/%s?format=TEXT" % (repo, ref, path)
+    for _ in range(3):
+        try:
+            with urllib.request.urlopen(url, timeout=timeout) as r:
+                return r.status, base64.b64decode(r.read())
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                return 404, b""
+        except Exception:
+            pass
+    return 0, b""
+
+
 def parse_series(path, wanted):
     """[(repo, patch)] in order for the wanted repos."""
     out, cur = [], None
@@ -95,8 +114,8 @@ def main():
     ap.add_argument("--jobs", type=int, default=12)
     ap.add_argument("--materialize", default="", metavar="OUT",
                     help="write the merged layer tree to OUT (needs --aosp-ref)")
-    ap.add_argument("--aosp-ref", default="android-16.0.0_r1",
-                    help="AOSP tag used as the 3-way merge ancestor (aosp-mirror)")
+    ap.add_argument("--aosp-ref", default="android-16.0.0_r4",
+                    help="AOSP tag used as the 3-way merge ancestor (the tag the A16 release was built on, from GrapheneOS/platform_manifest)")
     a = ap.parse_args()
 
     wanted = {r for r in a.repos.split(",") if r}
@@ -139,7 +158,7 @@ def main():
         if st == "MERGE" and a.materialize:
             # 3-way merge: ancestor = AOSP 16, ours = LineageOS, theirs = GrapheneOS A16.
             # Both sides' changes survive; overlapping hunks stay conflict-marked.
-            as_, ab = fetch("aosp-mirror", gos_name(repo), a.aosp_ref, path)
+            as_, ab = fetch_aosp(repo, path, a.aosp_ref)
             if as_ != 200:
                 merged = "NO_ANCESTOR"   # cannot merge safely: keep the diff for review
             else:
@@ -147,7 +166,7 @@ def main():
                 d = tempfile.mkdtemp()
                 fo, fb, ft = (os.path.join(d, n) for n in ("ours", "base", "theirs"))
                 open(fo, "wb").write(lb); open(fb, "wb").write(ab); open(ft, "wb").write(gb)
-                r = subprocess.run(["git", "merge-file", "-p", fo, fb, ft],
+                r = subprocess.run(["git", "merge-file", "-p", "--diff3", fo, fb, ft],
                                    capture_output=True)
                 out = r.stdout
                 dest = os.path.join(a.materialize, repo, path)
