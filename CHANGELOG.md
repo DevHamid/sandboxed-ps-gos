@@ -124,3 +124,7 @@ flash.
 The installer also got smarter about recognising the layer: if a ROM keeps the
 compatibility app in an unusual place, it now checks the system core itself
 before giving up.
+
+## 24 December 2026 — a better source for the Play compatibility layer
+
+GrapheneOS's own Android 16 code still exists online (old versions are kept as release tags), and Android 16 is exactly the version our Waydroid base uses. So instead of forcing the newest GrapheneOS changes onto an older Android, we now take the matching Android 16 version of the layer. A new tool sorts every file: some are copied as-is, some are merged automatically keeping both LineageOS's and GrapheneOS's changes, and some need a person to look. On the main framework part, 263 of 359 files were handled automatically. The last missing piece is still a big build machine: a full Android build needs about 300 GB and hours of computing, which GitHub's free runners cannot provide.

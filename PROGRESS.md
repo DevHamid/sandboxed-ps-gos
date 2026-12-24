@@ -167,3 +167,24 @@ Repo: `DevHamid/sandboxed-ps-gos`.
   (`layer_framework_only`); suite is now 30 checks, all passing.
 - The ad-hoc scans that produced this are reproducible by anyone now, instead
   of living in a session log.
+
+## 2026-12-24 — A16-native layer source discovered (Waydroid lane; cheip-os runs 51509942756, 51529432524, 51530858854)
+
+- GrapheneOS keeps release tags even after deleting branches: reading
+  `core/build_id.mk` from `GrapheneOS/platform_build`, `2026061600` is the last
+  Android 16 release (`BP4A.251205.006`) and `2026061800` the first Android 17
+  one (`CP2A.260605.016`).
+- `tools/extract-a16-layer.py` (same tool as cheip-os
+  `ci/waydroid-gmscompat/extract-a16-layer.py`) reads a patch inventory, fetches
+  each touched file from GrapheneOS at the A16 tag and from the target branch,
+  and classifies it NEW / MERGE / SAME / A17_ONLY. `--materialize` runs a
+  3-way merge per file (ancestor = AOSP 16 from `aosp-mirror`, ours = ROM,
+  theirs = GrapheneOS A16). Raw fetches only - no Android tree needed.
+- Measured against `lineage-23.2` using the A17 reference port as the file map:
+  frameworks/base 359 files -> 129 NEW, 98 clean merges, 36 take-upstream,
+  13 SAME, 59 conflicts, 3 no-ancestor, 21 A17-only (263/359 automatic).
+  bionic 16 -> 5 clean, 5 take-upstream, 5 conflicts, 1 NEW. art 9 and libcore
+  11 are mostly no-ancestor: `aosp-mirror` has no `android-16.0.0_r1` tag for
+  those repos.
+- The full Android build still needs ~300 GB and hours of CPU: it runs only on
+  a self-hosted runner, not on free GitHub-hosted ones.
